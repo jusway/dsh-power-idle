@@ -1,0 +1,13 @@
+<svg width="36" height="36" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="dshPowerIdleMoon" x1="9" y1="9" x2="23" y2="28" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#8A95F6"/>
+      <stop offset="1" stop-color="#4E5AC9"/>
+    </linearGradient>
+    <mask id="dshPowerIdleMoonCut">
+      <rect width="36" height="36" fill="#ffffff"/>
+      <circle cx="23.6" cy="16.2" r="8.3" fill="#000000"/>
+    </mask>
+  </defs>
+  <circle cx="17.4" cy="18" r="10.4" fill="url(#dshPowerIdleMoon)" mask="url(#dshPowerIdleMoonCut)"/>
+</svg>

@@ -1,0 +1,15 @@
+# dsh-power-idle — bundle patch: one host plugin row, nothing else.
+#
+# Every field below is optional; the plugin falls back to the defaults in
+# README.md. Override the row from the profile's own cordis.patch.yml — a
+# matching `- id: power-idle` entry replaces this row's complete config:
+#
+#   - id: power-idle
+#     config:
+#       action: sleep          # hibernate | sleep | shutdown | lock | none
+#       graceSeconds: 600
+#       dryRun: true           # rehearse: only log what it would do
+#
+- insert:
+    - id: power-idle
+      name: 'dsh-power-idle'

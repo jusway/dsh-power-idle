@@ -1,0 +1,60 @@
+{
+  "name": "dsh-power-idle",
+  "version": "1.0.0",
+  "description": "Hibernates, sleeps, shuts down or locks this machine once no DSH session and no background job is running.",
+  "type": "module",
+  "license": "MIT",
+  "author": "jusway",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/jusway/dsh-power-idle.git"
+  },
+  "homepage": "https://github.com/jusway/dsh-power-idle#readme",
+  "bugs": {
+    "url": "https://github.com/jusway/dsh-power-idle/issues"
+  },
+  "keywords": [
+    "dsh",
+    "dsh-plugin",
+    "deepseek-harness",
+    "hibernate",
+    "sleep",
+    "power",
+    "idle",
+    "windows"
+  ],
+  "engines": {
+    "dsh": "^0.3.0-rc.2"
+  },
+  "scripts": {
+    "test": "node test/logic-test.mjs",
+    "pack": "npm pack"
+  },
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./package.json": "./package.json",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "icon.svg",
+    "README.md",
+    "LICENSE"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-sidebar"
+      ]
+    }
+  }
+}

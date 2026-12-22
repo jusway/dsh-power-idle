@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Idle power saver",
+    "description": "Hibernates this machine once DSH has nothing productive left to do. Arm one cycle from the \"Sleep after work, once\" row inside the sidebar panel list's More menu before you leave; the row falls back to off after the action, so waking the machine does not put it straight back to sleep. A session parked on an approval request or on a question you were asked does not count as running, so unattended work still ends in hibernation. Configure action (hibernate, sleep, shutdown, lock or none), graceSeconds, dryRun and requireArm in the plugin row's config. It watches DSH only — other programs keep the machine awake only through DSH background jobs. Windows only."
+  }
+}
