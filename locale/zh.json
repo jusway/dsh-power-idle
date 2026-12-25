@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "空闲自动休眠",
-    "description": "DSH 里没有真正在干的活并且维持一段时间后，自动休眠本机。下班前在侧边栏「更多」菜单里点一下「下班自动休眠（一次性）」这一行，开启一轮值守；动作执行后这一行自动回落，所以唤醒电脑后不会马上又被睡回去。等你批准、等你回答的会话不算「在跑」，无人值守的活干完照样会休眠。在本插件那一行的 config 里调 action（hibernate 休眠 / sleep 睡眠 / shutdown 关机 / lock 锁屏 / none 不动作）、graceSeconds、dryRun 和 requireArm。它只看 DSH：别的程序只有在 DSH 后台任务里跑才算忙。仅限 Windows。"
+    "description": "DSH 里没有真正在干的活并持续一段时间后，自动休眠本机。可以在侧边栏「更多」菜单里点「下班自动休眠（一次性）」开启值守，或点「定时自动休眠…」设置一次倒计时；到点后仍会等任务干完、键鼠空闲并且宽限期结束再睡，任务没干完就一直等。等你批准、等你回答的会话不算在跑。可在插件 config 里调 action（hibernate 休眠 / sleep 睡眠 / shutdown 关机 / lock 锁屏 / none 不动作）、graceSeconds、dryRun 和 requireArm。定时倒计时只生效一次，重载插件或重启 DSH 后需要重新设置。仅限 Windows。"
   }
 }

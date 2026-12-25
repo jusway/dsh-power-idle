@@ -1,7 +1,7 @@
 {
   "name": "dsh-power-idle",
-  "version": "1.0.1",
-  "description": "Hibernates, sleeps, shuts down or locks this machine once no DSH session and no background job is running.",
+  "version": "1.1.0",
+  "description": "Hibernates, sleeps, shuts down or locks this machine once DSH is idle, or after a one-shot countdown expires and the machine is idle.",
   "type": "module",
   "license": "MIT",
   "author": "jusway",
@@ -21,6 +21,8 @@
     "sleep",
     "power",
     "idle",
+    "countdown",
+    "timer",
     "windows"
   ],
   "engines": {

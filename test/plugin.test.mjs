@@ -51,6 +51,7 @@ test('index.js wires routes, listeners, job events, and the human-wait waterfall
   assert.deepEqual(routes.map((route) => route.path).sort(), [
     '/dsh-power-idle/arm',
     '/dsh-power-idle/status',
+    '/dsh-power-idle/timer',
   ])
   for (const route of routes) {
     assert.equal(route.kind, 'exact')
@@ -104,6 +105,18 @@ test('index.js wires routes, listeners, job events, and the human-wait waterfall
   await armRes.ended
   assert.equal(armRes.statusCode, 200)
   assert.equal(armRes.json().armed, true)
+
+  // The real timer handler reaches the same controller and supersedes the arm.
+  const timerRoute = routes.find((route) => route.path === '/dsh-power-idle/timer')
+  const timerRes = fakeResponse()
+  const timerReq = Readable.from([Buffer.from(JSON.stringify({ seconds: 60 }))])
+  timerReq.method = 'POST'
+  timerReq.headers = { 'content-type': 'application/json', 'x-dsh-power-idle': '1' }
+  timerRoute.handler(timerReq, timerRes, OWNER)
+  await timerRes.ended
+  assert.equal(timerRes.statusCode, 200)
+  assert.equal(timerRes.json().timer.durationSeconds, 60)
+  assert.equal(timerRes.json().armed, false)
 })
 
 test('a disabled plug-in still registers routes and stays completely inert', (t) => {
@@ -123,10 +136,10 @@ test('a disabled plug-in still registers routes and stays completely inert', (t)
 
   apply(fixture.ctx, { enabled: false, tickSeconds: 1 })
 
-  assert.equal(fixture.services.webServer.routes.length, 2)
+  assert.equal(fixture.services.webServer.routes.length, 3)
   assert.equal(fixture.listeners.size, 0)
   assert.equal(subscribed, false)
-  assert.equal(fixture.effects.length, 2, 'only the two route cleanups are registered')
+  assert.equal(fixture.effects.length, 3, 'only the three route cleanups are registered')
   const status = readStatus(dir)
   assert.equal(status.enabled, false)
   assert.equal(status.reason, 'disabled')

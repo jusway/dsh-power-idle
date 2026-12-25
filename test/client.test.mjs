@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 
-test('client factory registers the More-menu row and follows the active locale', () => {
+test('client factory registers both More-menu rows and the countdown overlay in both locales', () => {
   const source = readFileSync(new URL('../client.js', import.meta.url), 'utf8')
   const packageJson = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'))
   const definitions = []
@@ -29,28 +29,37 @@ test('client factory registers the More-menu row and follows the active locale',
   })
   assert.deepEqual(mod.inject, ['slots', 'locale'])
 
-  let slotName = ''
-  let registration = null
+  const registrations = []
   const locale = { active: 'zh-CN' }
   const ctx = {
     locale: { getLocale: () => locale },
     slots: {
       inject(name, callback) {
-        slotName = name
         callback()
       },
       register(options, component) {
-        registration = { options, component }
+        registrations.push({ options, component })
         return () => {}
       },
     },
   }
   mod.apply(ctx)
 
-  assert.equal(slotName, 'sidebar.panellist.actions')
-  assert.equal(registration.options.id, 'power-idle')
-  assert.equal(typeof registration.component, 'function')
-  assert.equal(registration.options.label(), '下班自动休眠（一次性）')
+  assert.deepEqual(
+    registrations.map(({ options }) => [options.name, options.id, options.order]),
+    [
+      ['sidebar.panellist.actions', 'power-idle', 100],
+      ['sidebar.panellist.actions', 'power-idle-timer', 110],
+      ['shell.overlay', 'power-idle-timer-dialog', 1000],
+    ],
+  )
+  for (const { component } of registrations) assert.equal(typeof component, 'function')
+  assert.equal(registrations[0].options.label(), '下班自动休眠（一次性）')
+  assert.equal(registrations[1].options.label(), '定时自动休眠…')
+  assert.equal(registrations[2].options.label(), '定时自动休眠')
+
   locale.active = 'en-US'
-  assert.equal(registration.options.label(), 'Sleep after work, once')
+  assert.equal(registrations[0].options.label(), 'Sleep after work, once')
+  assert.equal(registrations[1].options.label(), 'Schedule auto-sleep…')
+  assert.equal(registrations[2].options.label(), 'Schedule auto-sleep')
 })

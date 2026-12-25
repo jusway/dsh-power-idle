@@ -123,3 +123,96 @@ test('an oversized arm body is rejected as an invalid body', async (t) => {
   assert.equal(res.statusCode, 400)
   assert.equal(h.controller.snapshot('check').armed, false)
 })
+
+test('timer POST starts, resets, and cancels a countdown and returns the fresh state', async (t) => {
+  const h = controllerHarness(t, { config: { action: 'none' }, agents: [] })
+  const handlers = createRouteHandlers({ controller: h.controller })
+
+  const armed = fakeResponse()
+  await handlers.armRoute(postRequest({ armed: true }), armed, OWNER)
+  assert.equal(armed.json().armed, true)
+
+  const started = fakeResponse()
+  await handlers.timerRoute(postRequest({ seconds: 1800 }), started, OWNER)
+  assert.equal(started.statusCode, 200)
+  assert.equal(started.json().armed, false, 'a countdown supersedes the idle arm')
+  assert.equal(started.json().timer.durationSeconds, 1800)
+  assert.equal(started.json().timer.remainingSeconds, 1800)
+  assert.equal(started.json().timer.due, false)
+
+  const reset = fakeResponse()
+  await handlers.timerRoute(postRequest({ seconds: 60 }), reset, OWNER)
+  assert.equal(reset.statusCode, 200)
+  assert.equal(reset.json().timer.durationSeconds, 60)
+
+  const cancelled = fakeResponse()
+  await handlers.timerRoute(postRequest({ seconds: null }), cancelled, OWNER)
+  assert.equal(cancelled.statusCode, 200)
+  assert.equal(cancelled.json().timer, null)
+  assert.equal(h.controller.snapshot('check').timer, null)
+})
+
+test('timer POST refuses callers, methods, headers, and bodies it cannot trust', async (t) => {
+  const h = controllerHarness(t, { config: { action: 'none' }, agents: [] })
+  const handlers = createRouteHandlers({ controller: h.controller })
+  const cases = []
+
+  const guestRes = fakeResponse()
+  await handlers.timerRoute(postRequest({ seconds: 60 }), guestRes, GUEST)
+  cases.push(['guest peer', guestRes, 403, 'owner-only'])
+
+  const getRes = fakeResponse()
+  const getReq = Readable.from([''])
+  getReq.method = 'GET'
+  getReq.headers = {}
+  await handlers.timerRoute(getReq, getRes, OWNER)
+  cases.push(['wrong method', getRes, 405, 'method-not-allowed'])
+
+  const typeRes = fakeResponse()
+  await handlers.timerRoute(postRequest({ seconds: 60 }, { 'content-type': 'text/plain' }), typeRes, OWNER)
+  cases.push(['wrong content type', typeRes, 415, 'json-required'])
+
+  const headerRes = fakeResponse()
+  await handlers.timerRoute(postRequest({ seconds: 60 }, { 'x-dsh-power-idle': '0' }), headerRes, OWNER)
+  cases.push(['missing custom header', headerRes, 403, 'header-required'])
+
+  for (const [label, body, error] of [
+    ['empty object', {}, 'seconds-integer-or-null-required'],
+    ['invalid json', '{nope', 'seconds-integer-or-null-required'],
+    ['zero', { seconds: 0 }, 'seconds-out-of-range'],
+    ['negative', { seconds: -1 }, 'seconds-out-of-range'],
+    ['fractional', { seconds: 1.5 }, 'seconds-out-of-range'],
+    ['string', { seconds: '60' }, 'seconds-out-of-range'],
+    ['boolean', { seconds: true }, 'seconds-out-of-range'],
+    ['over seven days', { seconds: 604801 }, 'seconds-out-of-range'],
+  ]) {
+    const res = fakeResponse()
+    await handlers.timerRoute(postRequest(body), res, OWNER)
+    cases.push([label, res, 400, error])
+  }
+
+  for (const [label, res, status, error] of cases) {
+    assert.equal(res.statusCode, status, label)
+    assert.deepEqual(res.json(), { error }, label)
+  }
+  assert.equal(h.controller.snapshot('check').timer, null)
+})
+
+test('a disabled plug-in refuses a timer with 409', async (t) => {
+  const h = controllerHarness(t, { config: { enabled: false }, agents: [] })
+  const handlers = createRouteHandlers({ controller: h.controller })
+  const res = fakeResponse()
+  await handlers.timerRoute(postRequest({ seconds: 60 }), res, OWNER)
+  assert.equal(res.statusCode, 409)
+  assert.deepEqual(res.json(), { error: 'disabled' })
+})
+
+test('an oversized timer body is rejected as an invalid body', async (t) => {
+  const h = controllerHarness(t, { config: { action: 'none' }, agents: [] })
+  const handlers = createRouteHandlers({ controller: h.controller })
+  const res = fakeResponse()
+  await handlers.timerRoute(postRequest(JSON.stringify({ seconds: 60, padding: 'x'.repeat(5000) })), res, OWNER)
+  assert.equal(res.statusCode, 400)
+  assert.equal(res.json().error, 'seconds-integer-or-null-required')
+  assert.equal(h.controller.snapshot('check').timer, null)
+})
