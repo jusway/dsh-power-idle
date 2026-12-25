@@ -1,156 +1,92 @@
-# Idle power saver (`dsh-power-idle`)
+# dsh-power-idle
 
-A DSH bundle (Host + one More-menu row): **arm one cycle before you leave,
-and when DSH has nothing productive left running, this machine hibernates** so an
-unattended PC does not stay awake all night.
+给 **DeepSeek Harness（DSH）** 用的 Windows 电源插件：**点一下值守，等 DSH 把活干完，让电脑自动休眠。**
 
-Windows only. It reads the live agent registry (`agents.list()`, `agent/status`,
-`agent/disposed`), the human-wait events (`approval/request`,
-`user-questions/request`), and the background-job registry (`jobs.events`); it
-performs the action with the standard Windows commands:
+适合下班前把长任务交给 DSH 的场景：活还没干完时不会睡，活停下并且键鼠一段时间没动之后，只执行一次休眠。电脑被唤醒后不会马上又睡回去。
 
-## Install
+> 只支持 Windows。只想验证流程、不想真的让电脑休眠时，先看下面的 `dryRun` 配置。
 
-```sh
-# from npm
-dsh plugin --profile desktop add dsh-power-idle
+## 安装
 
-# straight from this repository's release asset
-dsh plugin --profile desktop add https://github.com/jusway/dsh-power-idle/releases/latest/download/dsh-power-idle-1.0.0.tgz
+前提：Windows 电脑；DSH Desktop 0.3.x；默认动作还要求 Windows 已开启休眠（在命令提示符运行 `powercfg /a`，能看到「休眠」即可）。
 
-# from a checkout
-dsh plugin --profile desktop add github:jusway/dsh-power-idle
+1. 把仓库克隆到一个固定的目录（以后升级就放在这里）：
 
-# or from the packed tarball on any machine
-dsh plugin --profile desktop add ./dsh-power-idle-1.0.0.tgz
+   ```powershell
+   git clone https://github.com/jusway/dsh-power-idle.git "$env:USERPROFILE\dsh-plugins\dsh-power-idle"
+   ```
+
+2. 打开 DSH → 左侧栏 **插件** → **添加插件** → 把上一步目录的完整路径粘进去（例如 `C:\Users\你\dsh-plugins\dsh-power-idle`）→ 安装并启用。
+
+3. 插件列表里出现 **空闲自动休眠** 就装好了。
+
+当前还没有发布到 npm 的包，请从 GitHub 仓库安装。更新时在仓库目录执行 `git pull`，再到插件页把这个插件**禁用再启用**（或重启 DSH）即可。
+
+## 使用
+
+1. 打开 DSH 的侧边栏，在面板列表底部的 **更多（…）** 菜单里找到 **下班自动休眠（一次性）**。
+2. 点一下：开始值守。再点一下：取消值守。菜单点完会自己关掉。
+3. 满足下面所有条件后，电脑会执行你配置的动作（默认是休眠）：
+   - DSH 里没有任何会话正在真正干活；
+   - 没有后台任务在运行（`run_in_background` 起的也算）；
+   - 键盘和鼠标已经有 120 秒没动；
+   - 上面这些状态连续保持 5 分钟。
+4. 动作执行后，值守自动结束。电脑被唤醒后按钮是关着的，需要再点一次才会开始下一轮。
+
+按钮文字会随状态变化；鼠标停在按钮上（或读屏）还能看到当前是在等你回复、在跑任务，还是已经空闲了多久。中途又有新任务或键鼠动了，倒计时会从头算。
+
+**不会算作「正在干活」的情况（故意这样设计）：**
+
+- 会话停在**等你批准**或**等你回答问题**的时候。夜里没人能回答，如果这也算忙，电脑就永远睡不着了。
+- 你手动触发的 `/compact`（压缩上下文）期间，DSH 报告的也是空闲状态；所以 `graceSeconds` 要留得比压缩时间长一些。
+
+## 配置（可选）
+
+默认配置够用；需要改时编辑 DSH 桌面配置里的 `cordis.patch.yml`（这台电脑在 `C:\Users\<你>\.dsh\profiles\desktop\cordis.patch.yml`），在末尾加上 `power-idle` 这一项：
+
+```yaml
+- id: power-idle
+  config:
+    action: hibernate     # hibernate 休眠 / sleep 睡眠 / shutdown 关机 / lock 锁屏 / none 只记录
+    graceSeconds: 300     # 全部空闲后再等多少秒才动手
+    dryRun: false         # true = 只记录“本来要做什么”，不真的动手
 ```
 
-In the app: **Plugins → Add plugin**, or `plugin_manager` `install_bundle` with
-`dsh-power-idle` (npm) / an absolute tarball path.
+保存后，到插件页把「空闲自动休眠」**禁用再启用**（或重启 DSH）。注意：profile 里的同名 `- id: power-idle` 块是**整份**配置，不是逐项合并；没写的字段仍使用下表默认值。按钮上统一写「休眠」，真正执行的动作由 `action` 决定。
 
-## Development
-
-`test/logic-test.mjs` builds a fake Cordis context and checks the human-wait
-rule and the `enabled: false` path; it uses node builtins only:
-
-```sh
-npm test
-```
-
-The bundle is a linked local directory while developing: after editing files,
-call `set_plugin` on the `power-idle` row (or edit the profile patch) to
-recompose, then reload the page for the client half.
-
-| action | command |
-| --- | --- |
-| `hibernate` (default) | `shutdown.exe /h` |
-| `sleep` | `rundll32.exe powrprof.dll,SetSuspendState 0,1,0` |
-| `shutdown` | `shutdown.exe /s /t 0` |
-| `lock` | `rundll32.exe user32.dll,LockWorkStation` |
-| `none` | nothing (status only) |
-
-Windows converts a plain sleep request to hibernate while hibernation is enabled
-(it is enabled on this machine), so `hibernate` is the predictable choice.
-
-## The button (one-shot arming)
-
-A **"Sleep after work, once" row sits in the sidebar panel list's More menu**
-(slot `sidebar.panellist.actions`) — the shell's additive seat for extra menu
-rows. The buttons in the very top window bar (应用 / 编辑) are the native
-Electron menu, which a Web plugin cannot extend; the sidebar brand row's mark and
-name are single-seat slots owned by the shipped UI; and the row holding the
-account button and the update pill has no extension seat at all (the update
-indicator is hard-coded). It is off by default and does nothing until you arm it:
-
-- **Click once = arm one cycle.** The tooltip shows what the plugin sees (running
-  sessions, busy jobs, idle countdown).
-- While armed, the plugin waits for DSH to go quiet, then performs the action
-  **once** and consumes the arm.
-- After the machine wakes, the button is off again — one click never survives a
-  sleep cycle, so waking the PC does not put it straight back to sleep.
-- Armed state lives in the Host process, so it also resets on restart or on a
-  full power cycle.
-
-The row is root-scoped: it is reachable with or without an open session, and the
-menu closes right after the click.
-
-## What counts as "running"
-
-A power action requires **none of these** for `graceSeconds`:
-
-1. a session whose agent status is `running` **and** whose turn is not parked on
-   a human — a turn waiting for your **approval** or your **answer** does not
-   count, because nobody is there to unblock it after hours (`ignoreHumanWaits`);
-2. a running background job (`run_in_background`, tool jobs; `considerJobs`);
-3. the machine is being used: keyboard and mouse untouched for `awaySeconds`;
-4. hibernation is available (`powercfg /a` lists `休眠` / registry
-   `HibernateEnabled`).
-
-Also required: the one-shot arm is set (or `requireArm: false` for the fully
-automatic mode), and at least one session has run since the Host started.
-
-## Configuration
-
-The bundle inserts one row, `power-idle`; this profile also sets its config in
-`cordis.patch.yml`. Every field is optional — omitted fields use the defaults
-below. A matching `- id: power-idle` entry in the profile patch replaces the
-row's complete config.
-
-| field | default | meaning |
+| 配置项 | 默认值 | 作用 |
 | --- | --- | --- |
-| `enabled` | `true` | master switch; while `false` the routes stay up so the button can show "switched off", but no listener or countdown runs |
-| `action` | `hibernate` | `hibernate` / `sleep` / `shutdown` / `lock` / `none` |
-| `graceSeconds` | `300` | how long nothing may be working before acting |
-| `dryRun` | `false` | `true` rehearses: it logs and writes status but never acts |
-| `requireArm` | `true` | act only after the button armed one cycle; `false` = arm automatically whenever a session runs |
-| `ignoreHumanWaits` | `true` | sessions parked on an approval or a question do not count as running |
-| `considerJobs` | `true` | a running background job counts as busy |
-| `requireActivity` | `true` | automatic mode only: never act before at least one session has run since boot |
-| `requireUserAway` | `true` | postpone while you are still using the keyboard or mouse |
-| `awaySeconds` | `120` | how long the keyboard and mouse must be untouched |
-| `tickSeconds` | `5` | sampling interval |
+| `enabled` | `true` | 总开关。`false` 时按钮显示已关闭，也不再倒计时 |
+| `action` | `hibernate` | `hibernate` 休眠 / `sleep` 睡眠 / `shutdown` 关机 / `lock` 锁屏 / `none` 只记录。`shutdown` 会强制关闭程序，可能丢失没保存的内容；`sleep` 在开了休眠的 Windows 上可能变成休眠 |
+| `graceSeconds` | `300` | 没有会话或后台任务在干活的安静时间要连续保持多久才动手 |
+| `dryRun` | `false` | `true` 时只写日志和状态，绝不执行电源动作；适合先演练 |
+| `requireArm` | `true` | `true` 必须像上面那样点一下才值守；`false` 不用点，任何会话跑过之后全自动 |
+| `ignoreHumanWaits` | `true` | `true` 时等你批准或等你回答的会话不算在忙；`false` 时算在忙 |
+| `considerJobs` | `true` | `true` 时后台任务算在忙 |
+| `requireActivity` | `true` | 仅自动模式：DSH 这次启动后至少要有一个会话跑过，才允许动手 |
+| `requireUserAway` | `true` | `true` 时键鼠还在动就推迟；`false` 时不管键鼠 |
+| `awaySeconds` | `120` | 键鼠必须连续多少秒没动 |
+| `tickSeconds` | `5` | 每隔多少秒检查一次状态 |
 
-## The two web routes
+## 出了问题看哪里
 
-The button talks to the Host over two routes registered on the DSH web server:
+在 `C:\Users\<你>\.dsh\plugin-data\dsh-power-idle\`：
 
-| route | method | body |
-| --- | --- | --- |
-| `/dsh-power-idle/status` | GET | — |
-| `/dsh-power-idle/arm` | POST | `{"armed": true\|false}` |
+- `status.json`：当前是否在值守、在等什么、还差多久动手（看 `reason`、`armed`、`idleSeconds` 等字段）。
+- `events.ndjson`：每一轮值守、推迟、动手和失败的历史记录。
 
-Both use `auth: 'required'` (the browser login cookie DSH mints for the page),
-require an owner peer, and the POST additionally requires
-`content-type: application/json` plus the `x-dsh-power-idle: 1` header. A random
-web page in another tab cannot reach them; without the cookie the server answers
-401/403.
+注意：命令发出后机器马上休眠/关机，命令进程可能来不及正常退出，日志里会留下 `exitNote`；这不代表动作没执行。
 
-## Diagnostics
+## 已知限制
 
-`<DSH home>\plugin-data\dsh-power-idle\` (on this machine
-`C:\Users\<you>\.dsh\plugin-data\dsh-power-idle\`):
+- 只看 DSH。别的程序里的编译、下载、Windows 更新不算忙，不会拦住它。
+- `hibernate` 动作发现 Windows 没开休眠时会拒绝执行并保持值守，不会偷偷改成关机或睡眠。
+- DSH 升级后如果按钮消失或点了没反应，先确认插件是否还启用；自己解决不了时，把 DSH 版本、插件版本和 `status.json` 里的 `reason` 发给维护者。
 
-| file | content |
-| --- | --- |
-| `status.json` | current decision state: working sessions, parked sessions, busy jobs, idle countdown, arm state, last action |
-| `events.ndjson` | one JSON record per decision, deferral, arm, action and failure |
+## 卸载
 
-`shutdown.exe`/`rundll32` are frozen by the very suspend they request, so a
-non-zero exit **after** a real hibernation is expected: the log records it as an
-`exitNote` (an `info` line), not as a failure. A genuine rejection is visible as
-`power action process ended:` with the command's message.
+在 DSH 的 **插件** 页面把这个插件禁用或移除。退出插件时正在值守的状态会一起清掉。想连运行记录一起删，再把 `C:\Users\<你>\.dsh\plugin-data\dsh-power-idle\` 删掉即可。
 
-## Behaviour and limits
+## 许可
 
-- "No session is running" means no live agent in this DSH host is doing work —
-  across all workspaces, not one workspace. A session parked on your approval or
-  question is excluded only because nobody can answer it overnight.
-- The countdown restarts whenever work, a job, or the keyboard becomes active
-  again; the machine is not put to sleep in the middle of a running turn.
-- It cannot see non-DSH work: a compilation in another app, a download, or a
-  Windows Update does not keep it awake. Raise `requireUserAway`/`graceSeconds`
-  if that matters.
-- A manual `/compact` runs in the agent's `maintenance` phase, which reports
-  `idle`; keep `graceSeconds` well above the compaction time.
-- With hibernation off the plugin logs the rejected action and stays armed-until-
-  consumed, rather than sleeping.
+MIT，见 [LICENSE](./LICENSE)。

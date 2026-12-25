@@ -1,6 +1,6 @@
 {
   "name": "dsh-power-idle",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Hibernates, sleeps, shuts down or locks this machine once no DSH session and no background job is running.",
   "type": "module",
   "license": "MIT",
@@ -27,7 +27,7 @@
     "dsh": "^0.3.0-rc.2"
   },
   "scripts": {
-    "test": "node test/logic-test.mjs",
+    "test": "node --test test/*.test.mjs",
     "pack": "npm pack"
   },
   "exports": {
@@ -40,6 +40,7 @@
   "files": [
     "index.js",
     "client.js",
+    "lib",
     "cordis.patch.yml",
     "locale/*.json",
     "icon.svg",
